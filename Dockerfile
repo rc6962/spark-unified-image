@@ -47,8 +47,9 @@ RUN if [ "$BAKE_DRAFTER" = "1" ]; then \
 
 # Prebaked sm_121a kernel caches (tarball is attached to the cache-v1 release
 # and unpacked into baked-cache/ by the workflow before this build).
+# Tarball layout mirrors the container root: root/.cache/..., root/.triton/..., root/.nv/ComputeCache/...
 COPY baked-cache/ /tmp/baked-cache/
-RUN mkdir -p /root/.cache && cp -a /tmp/baked-cache/. /root/.cache/ && rm -rf /tmp/baked-cache
+RUN cp -a /tmp/baked-cache/. / && rm -rf /tmp/baked-cache
 
 # Verify imports & plugins at build time
 RUN python3 -c "\
