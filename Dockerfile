@@ -6,8 +6,9 @@ FROM eugr/spark-vllm:latest
 #  2. 1-line SmemAllocator fix for Qwen4-35B on cutlass-dsl 4.7.0
 #  3. qwen4-dflash-plugin (DFlash2 speculative decoding for Qwen4-35B)
 #  4. Unified baked runtime env (AOT compile, Rust frontend, sm_121a)
-#  5. Lightweight 575 MB DFlash2 drafter baked in (optional build arg) so
-#     Qwen4-35B only needs its main shards at cold boot.
+#  5. Lightweight 575 MB DFlash2 drafter baked in (optional build arg)
+#  6. Pre-compiled sm_121a kernel caches from baked-cache/ so the box never
+#     JIT-compiles FlashInfer / CuTe-DSL / Triton / torchinductor kernels.
 
 ENV CUTE_DSL_ARCH=sm_121a \
     OMP_NUM_THREADS=4 \
@@ -15,6 +16,9 @@ ENV CUTE_DSL_ARCH=sm_121a \
     VLLM_USE_RUST_FRONTEND=1 \
     VLLM_USE_AOT_COMPILE=1 \
     VLLM_USE_MEGA_AOT_ARTIFACT=1 \
+    VLLM_USE_V1=1 \
+    VLLM_DISABLE_COMPILE_CACHE=0 \
+    FLASHINFER_DISABLE_VERSION_CHECK=1 \
     HF_XET_HIGH_PERFORMANCE=1 \
     HF_XET_NUM_CONCURRENT_RANGE_GETS=32 \
     HF_HUB_ENABLE_HF_TRANSFER=1
@@ -40,6 +44,11 @@ RUN if [ "$BAKE_DRAFTER" = "1" ]; then \
         --local-dir /opt/baked-models/qwen4-35b-drafter && \
       rm -rf /opt/baked-models/qwen4-35b-drafter/.cache; \
     fi
+
+# Prebaked sm_121a kernel caches (tarball is attached to the cache-v1 release
+# and unpacked into baked-cache/ by the workflow before this build).
+COPY baked-cache/ /tmp/baked-cache/
+RUN mkdir -p /root/.cache && cp -a /tmp/baked-cache/. /root/.cache/ && rm -rf /tmp/baked-cache
 
 # Verify imports & plugins at build time
 RUN python3 -c "\
