@@ -16,6 +16,22 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Fetch prebaked sm_121a kernel cache (if published)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p baked-cache
+          command -v zstd >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq zstd)
+          ASSET_URL=$(gh api repos/${{ github.repository }}/releases --jq '.[] | select(.tag_name=="cache-v1") | .assets[]? | select(.name=="spark-cache-sm121a.tar.zst") | .url' | head -n1)
+          if [ -n "$ASSET_URL" ]; then
+            echo "Downloading cache asset: $ASSET_URL"
+            curl -sL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$ASSET_URL" -o /tmp/spark-cache.tar.zst
+            tar --zstd -xf /tmp/spark-cache.tar.zst -C baked-cache
+            du -sh baked-cache
+          else
+            echo "No cache release yet — building without prebaked kernels"
+          fi
+
       - name: Free runner disk space
         run: |
           df -h
